@@ -1,6 +1,6 @@
 # zzmysqldump
 
-mysqldump every DB of your MySQL Server to its own, 7z-compressed file. The provided `setup.sh` auto-installs/updates the code and makes the script available as a new, simple shell command (`zzmysqldump`). The project aims to deliver a fully configfile-driven script: no code editing should be necessary!
+mysqldump every DB of your MySQL Server to its own 7z-compressed file. The provided `setup.sh` auto-installs/updates the code and makes the script available as a new, simple shell command (`zzmysqldump`). The project aims to deliver a script driven entirely by config files: no code editing should be necessary!
 
 **Parli italiano?** » Leggi: [MySQL/mysqldump: creare un file distinto/singolo per ogni database con zzmysqldump (script)](https://turbolab.it/server-1224/mysql-mysqldump-creare-file-distinto-singolo-ogni-database-zzmysqldump-script-1311)
 
@@ -9,16 +9,16 @@ mysqldump every DB of your MySQL Server to its own, 7z-compressed file. The prov
 
 # Install
 
-Just execute:
+Just run:
 
 ````bash
 sudo apt install curl -y && curl -s https://raw.githubusercontent.com/TurboLabIt/zzmysqldump/master/setup.sh?$(date +%s) | sudo bash
 
 ````
 
-Now copy the provided sample configuration file (`zzmysqldump.default.conf`) to your own `zzmysqldump.conf` and replace username, password and stuff:
+Now copy the provided sample configuration file (`zzmysqldump.default.conf`) to your own `zzmysqldump.conf` and set your username, password and so on:
 
-🤓 You don't need to set the `MYSQL_` vars to `root` if `/etc/turbolab.it/mysql.conf` exists! Pro tip: if you set the server up with [webstack](https://github.com/TurboLabIt/webstackup), the file was generated automatically. Just make sure you have the permission to read it, or run zzmysqldump as sudo.
+🤓 You don't need to set `MYSQL_USER`, `MYSQL_PASSWORD` and `MYSQL_HOST` if `/etc/turbolab.it/mysql.conf` exists! Pro tip: if you set the server up with [webstackup](https://github.com/TurboLabIt/webstackup), that file was generated automatically. Just make sure you have permission to read it, or run zzmysqldump with sudo.
 
 ````bash
 sudo cp /usr/local/turbolab.it/zzmysqldump/zzmysqldump.default.conf /etc/turbolab.it/zzmysqldump.conf && sudo nano /etc/turbolab.it/zzmysqldump.conf
@@ -28,12 +28,12 @@ sudo cp /usr/local/turbolab.it/zzmysqldump/zzmysqldump.default.conf /etc/turbola
 
 # Run it
 
-It's MySQL Server backup time! Run `zzmysqldump` to generate your 7z-compressed, database-dump files.
+It's MySQL Server backup time! Run `zzmysqldump` to generate your 7z-compressed database dumps.
 
 
 # Import
 
-Import a dump
+Import a dump:
 
 
 ````shell
@@ -42,7 +42,7 @@ zzmysqlimp mydump.sql.7z
 ````
 
 
-Import a dump but change the imported database name:
+Import a dump under a different database name:
 
 
 ````shell
@@ -55,26 +55,26 @@ zzmysqlimp mydump.sql.7z new-database-name
 
 -> `mysqldump: Couldn't execute 'FLUSH TABLES': Access denied; you need (at least one of) the RELOAD privilege(s) for this operation (1227)`
 
-Some extra privileges are needed for the `--lock-all-tables` mysqldump argument. It is no longer activated by the default configuration (it's been replaced by `--single-transaction`, which needs no RELOAD privilege and doesn't block writes), but it may still be present in your custom config. root has it, other users don't.
+The `--lock-all-tables` mysqldump argument needs some extra privileges. It is no longer part of the default configuration (it's been replaced by `--single-transaction`, which needs no RELOAD privilege and doesn't block writes), but it may still be present in your custom config. root has these privileges, other users usually don't.
 
-As root, grant it: `GRANT RELOAD, PROCESS ON *.* TO 'your_user'@'127.0.0.1'` (some of these can only be granted globally, not to a particular database).
+As root, grant them: `GRANT RELOAD, PROCESS ON *.* TO 'your_user'@'127.0.0.1'` (these can only be granted globally, not on a single database).
 
 If you can't grant the RELOAD privilege to your user, just replace `--lock-all-tables` with `--single-transaction` in your config. For example: `MYSQLDUMP_OPTIONS="--opt --add-drop-database --single-transaction --routines --force"`
 
 -> `7-zipping` fails. `Error: Incorrect command line`
 
-Your 7za package is ancient! It's failing due to the `-sdel` argument, introduced by 7-zip 9.30 alpha (2012-10-26). You can just remove this argument in your config. For example, just leave `SEVENZIP_COMPRESS_OPTIONS="-t7z -mx=9 -mfb=256 -md=256m -ms=on"`
+Your 7za package is ancient! It's failing due to the `-sdel` argument, introduced by 7-zip 9.30 alpha (2012-10-26). You can just remove this argument from your config. For example: `SEVENZIP_COMPRESS_OPTIONS="-t7z -mx=9 -mfb=256 -md=256m -ms=on"`
 
 
-# Database compression: test and results
+# Database compression: tests and results
 
 The 7-zip compression is done with a command like this:
 
 `7za a -t7z -mx=9 -mfb=256 -md=256m db-dump.sql.7z db-dump.sql`
 
-[man 7za](https://linux.die.net/man/1/7za).
+See [man 7za](https://linux.die.net/man/1/7za).
 
-I run a test against some real life db dumps to find the best compression options for this specific use case.
+I ran some tests on real-life database dumps to find the best compression options for this specific use case.
 
 ````
 clear
@@ -124,7 +124,7 @@ echo "$((($(date +%s)-$TIME_START)/60)) min."
 ## 8 min.
 ````
 
-These options triggered the OoM-Killer midway through the 3,5G dump compression on my PC with 16 GB of RAM:
+These options triggered the OOM killer midway through the compression of the 3.5 GB dump on my PC with 16 GB of RAM:
 
 - `-mfb=256 -md=256m` 
 - `-mfb=128 -md=256m`
@@ -168,7 +168,7 @@ exa -lh --color=always --no-user --no-time --no-permissions
 
 Takeaways:
 
-- the ratio difference is not significant
-- the speed difference is huge
+- the difference in compression ratio is not significant
+- the difference in speed is huge
 
-I chose `-mfb=64 -md=64m` as a default just because is the fastest. `-mx=9 -mfb=64 -md=128m` took more or less the same time, but only in one case it gave better result. So I went with 64/64m, just because it uses less RAM.
+I chose `-mfb=64 -md=64m` as the default because it's the fastest. `-mfb=64 -md=128m` took more or less the same time, but gave a better result in only one case. So I went with 64/64m, because it uses less RAM.
