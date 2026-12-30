@@ -37,7 +37,7 @@ Import a dump
 
 
 ````shell
-zzmysqldump mydump.sql.7z
+zzmysqlimp mydump.sql.7z
 
 ````
 
@@ -46,7 +46,7 @@ Import a dump but change the imported database name:
 
 
 ````shell
-zzmysqldump mydump.sql.7z new-database-name
+zzmysqlimp mydump.sql.7z new-database-name
 
 ````
 
