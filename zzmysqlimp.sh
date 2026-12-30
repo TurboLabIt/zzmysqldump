@@ -77,8 +77,30 @@ else
 fi
 
 
+## "mysql" can't be dropped, so its tables that are not in the dump survive the import (#6). Empty if the dump doesn't contain "mysql"
+MYSQL_DB_DUMP_TABLES=$(LC_ALL=C grep -aoE '^(USE|CREATE TABLE( IF NOT EXISTS)?) `[^`]+`' "$DUMPFILE_FULLPATH" |
+  awk -F'`' '/^USE/ { IS_MYSQL_DB = ($2 == "mysql"); next } IS_MYSQL_DB { print $2 }')
+
+if [ ! -z "$MYSQL_DB_DUMP_TABLES" ]; then
+
+  ## Before the import: the dump can change the password of MYSQL_USER. mysqldump never exports the innodb_*_stats system tables
+  MYSQL_DB_EXTRA_TABLES=$(mysql -N -u "$MYSQL_USER" -p"$MYSQL_PASSWORD" -h "$MYSQL_HOST" -e "
+    SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'mysql' AND table_type = 'BASE TABLE' AND table_name NOT IN ('innodb_index_stats', 'innodb_table_stats')
+    ORDER BY table_name" | grep -vxF "$MYSQL_DB_DUMP_TABLES")
+fi
+
+
 fxTitle "Importing the extracted dump..."
 mysql -u "$MYSQL_USER" -p"$MYSQL_PASSWORD" -h "$MYSQL_HOST" < "$DUMPFILE_FULLPATH"
+
+if [ $? -eq 0 ] && [ ! -z "$MYSQL_DB_EXTRA_TABLES" ]; then
+
+  fxTitle "Tables of the ##mysql## database that are not in the dump..."
+  fxWarning "The import left these tables untouched:"
+  fxMessage "$MYSQL_DB_EXTRA_TABLES"
+  fxInfo "They may belong to a plugin or to a newer MySQL version. If you are sure that you don't need one, drop it yourself: DROP TABLE mysql.table_name;"
+fi
 
 
 fxEndFooter

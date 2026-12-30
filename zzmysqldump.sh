@@ -98,11 +98,17 @@ for DATABASE in $DATABASES; do
   ## Dump filename
   DUMPFILE_FULLPATH=${MYSQL_BACKUP_DIR}${HOSTNAME}_${DATABASE}_${DOWEEK}.sql
   
+  ## MySQL 8+ refuses to drop "mysql": with DROP DATABASE in the dump, the import stops with ERROR 3552 (#6)
+  MYSQLDUMP_SYSTEM_DB_CLI_OPTIONS=
+  if [ "$DATABASE" = "mysql" ]; then
+    MYSQLDUMP_SYSTEM_DB_CLI_OPTIONS="--skip-add-drop-database --flush-privileges"
+  fi
+
   fxTitle "📦 mysqldumping ##${DATABASE}##"
   fxMessage "$DUMPFILE_FULLPATH"
   mysqldump \
     -u "$MYSQL_USER" -p"$MYSQL_PASSWORD" -h "$MYSQL_HOST" \
-    $MYSQLDUMP_OPTIONS $MYSQLDUMP_SKIP_TRIGGERS_CLI_OPTION \
+    $MYSQLDUMP_OPTIONS $MYSQLDUMP_SKIP_TRIGGERS_CLI_OPTION $MYSQLDUMP_SYSTEM_DB_CLI_OPTIONS \
     --databases "$DATABASE" > "$DUMPFILE_FULLPATH"
 
   fxTitle "🧪 Optimizing the exported file..."
