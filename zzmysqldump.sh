@@ -106,12 +106,12 @@ for DATABASE in $DATABASES; do
     --databases "$DATABASE" > "$DUMPFILE_FULLPATH"
 
   fxTitle "🧪 Optimizing the exported file..."
-  ## autocommit optimization - header
+  ## autocommit optimization - header (first match only: the same text can be in the data or in a stored procedure too)
   NO_AUTOCOMMIT_TEXT="SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, AUTOCOMMIT=0;"
-  sed -i "/Server version/ a ${NO_AUTOCOMMIT_TEXT}" "$DUMPFILE_FULLPATH"
+  sed -i "0,/^-- Server version.*/ s//&\n${NO_AUTOCOMMIT_TEXT}/" "$DUMPFILE_FULLPATH"
   ## autocommit optimization - footer
   echo "COMMIT;" >> "$DUMPFILE_FULLPATH"
-  echo "SET AUTOCOMMIT=@OLD_AUTOCOMMIT" >> "$DUMPFILE_FULLPATH"
+  echo "SET AUTOCOMMIT=@OLD_AUTOCOMMIT;" >> "$DUMPFILE_FULLPATH"
 
   fxTitle "🗜 7-zipping ##${DATABASE}##"
   rm -f "${DUMPFILE_FULLPATH}.7z"
