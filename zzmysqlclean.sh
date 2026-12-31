@@ -39,12 +39,12 @@ TABLES=$(mysql -u "$MYSQL_USER" -p"$MYSQL_PASSWORD" -h "$MYSQL_HOST" --skip-colu
 
 while IFS= read -r TABLE_NAME; do
 
-  if [ -z "$TABLE_NAME" ] || [ "$TABLE_NAME" = "migration_versions" ]; then
+  if [ -z "$TABLE_NAME" ] || [ "$TABLE_NAME" = "migration_versions" ] || [ "$TABLE_NAME" = "doctrine_migration_versions" ]; then
     continue
   fi
 
   echo "-> Table: ${TABLE_NAME}"
-  mysql -u "$MYSQL_USER" -p"$MYSQL_PASSWORD" -h "$MYSQL_HOST" -e "SET FOREIGN_KEY_CHECKS = 0; TRUNCATE TABLE ${TABLE_NAME}" "$DATABASE_NAME"
+  mysql -u "$MYSQL_USER" -p"$MYSQL_PASSWORD" -h "$MYSQL_HOST" -e "SET FOREIGN_KEY_CHECKS = 0; TRUNCATE TABLE \`${TABLE_NAME}\`" "$DATABASE_NAME"
 
 done <<< "$TABLES"
 
