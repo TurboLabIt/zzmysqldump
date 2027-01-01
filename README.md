@@ -31,6 +31,11 @@ sudo cp /usr/local/turbolab.it/zzmysqldump/zzmysqldump.default.conf /etc/turbola
 It's MySQL Server backup time! Run `zzmysqldump` to generate your 7z-compressed database dumps.
 
 
+If `mysqldump` fails on a database, zzmysqldump dumps the other ones anyway, then it stops with a "Catastrophic error" that names the failed databases, and its exit code is 1. What was exported goes to a separate file (`<host>_<database>_<day>_FAILED.sql.7z`), so the last good dump is not replaced, and no old file is deleted. The next good dump of the same weekday removes the `_FAILED` one.
+
+The nightly cron writes its output to `/var/log/turbolab.it/zzmysqldump-zzmysqldump.sh_cron.log`.
+
+
 # Import
 
 Import a dump:

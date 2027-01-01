@@ -91,6 +91,7 @@ fi
 
 
 ## Iterate over DBs
+FAILED_DATABASES=
 for DATABASE in $DATABASES; do
 
   DOWEEK="$(date +'%u')"
@@ -111,6 +112,22 @@ for DATABASE in $DATABASES; do
     $MYSQLDUMP_OPTIONS $MYSQLDUMP_SKIP_TRIGGERS_CLI_OPTION $MYSQLDUMP_SYSTEM_DB_CLI_OPTIONS \
     --databases "$DATABASE" > "$DUMPFILE_FULLPATH"
 
+  ## The next databases must be dumped anyway, so the exit is after the loop (#4)
+  if [ $? -eq 0 ]; then
+
+    rm -f "${DUMPFILE_FULLPATH%.sql}_FAILED.sql"*
+
+  else
+
+    fxCatastrophicError "mysqldump of ##${DATABASE}## failed" no-exit
+    FAILED_DATABASES="${FAILED_DATABASES} ${DATABASE}"
+
+    ## Kept aside, it doesn't replace the last good dump: with --force, just one broken view could be missing from it
+    mv "$DUMPFILE_FULLPATH" "${DUMPFILE_FULLPATH%.sql}_FAILED.sql"
+    DUMPFILE_FULLPATH=${DUMPFILE_FULLPATH%.sql}_FAILED.sql
+    fxInfo "What was exported goes to ##${DUMPFILE_FULLPATH}.7z##. The previous dumps are not touched"
+  fi
+
   fxTitle "🧪 Optimizing the exported file..."
   ## autocommit optimization - header (first match only: the same text can be in the data or in a stored procedure too)
   NO_AUTOCOMMIT_TEXT="SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, AUTOCOMMIT=0;"
@@ -129,6 +146,12 @@ for DATABASE in $DATABASES; do
   fi
   
 done
+
+
+## Before the retention: nothing gets deleted until every dump works
+if [ ! -z "$FAILED_DATABASES" ]; then
+  fxCatastrophicError "mysqldump failed! Databases without a good dump today:${FAILED_DATABASES}"
+fi
 
 
 fxTitle "Deleting old files..."
